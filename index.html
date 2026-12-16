@@ -168,21 +168,14 @@ body.focus #note{min-height:calc(var(--vvh,100vh) - 150px);border:0;outline:0;ba
       <div class="fld"><label class="f" for="producer">Winery</label><input id="producer" autocomplete="off" autocapitalize="words" spellcheck="false"><div class="sugg hidden"></div></div>
       <div class="fld"><label class="f" for="appellation">AOC</label><input id="appellation" autocomplete="off" autocapitalize="words" spellcheck="false"><div class="sugg hidden"></div></div>
       <div class="fld"><label class="f" for="wine">Wine</label><input id="wine" autocomplete="off" autocapitalize="words" spellcheck="false"><div class="sugg hidden"></div></div>
-      <div class="grid3">
+      <div class="grid2">
         <div class="fld"><label class="f" for="year">Year</label><input id="year" inputmode="text" autocomplete="off" placeholder="2022 / NV"></div>
-        <div class="fld"><label class="f" for="abv">Alc %</label><input id="abv" inputmode="decimal" autocomplete="off" placeholder="12.5"></div>
-        <div class="fld"><label class="f" for="score">Score</label><input id="score" inputmode="text" autocomplete="off" placeholder="91-92"></div>
+        <div class="fld"><label class="f" for="abv">Alc %</label><input id="abv" inputmode="decimal" autocomplete="off" placeholder="79"></div>
       </div>
       <details class="box" id="hist-box"><summary>Tasted before <span class="sum" id="hist-sum"></span></summary><div class="inner hist" id="hist"></div></details>
-    </div>
-    <div class="note-wrap">
-      <textarea id="note" placeholder="Tasting note" spellcheck="true" autocapitalize="sentences"></textarea>
-      <div class="note-tools"><span id="words"></span><span id="focus-hint"></span></div>
-    </div>
-    <div class="below">
-      <details class="box" id="tech-box"><summary>Winemaking &amp; tech <span class="sum" id="tech-sum"></span></summary>
+      <div class="fld"><label class="f" for="vinif">Winemaking (Vinif)</label><textarea id="vinif" class="auto" rows="2" placeholder="Grapes, vineyard, élevage…"></textarea></div>
+      <details class="box" id="tech-box"><summary>Tech details <span class="sum" id="tech-sum"></span></summary>
         <div class="inner">
-          <div class="fld"><label class="f" for="vinif">Winemaking (Vinif)</label><textarea id="vinif" class="auto" rows="2" placeholder="Grapes, vineyard, élevage…"></textarea></div>
           <div class="grid3">
             <div class="fld"><label class="f" for="rs">RS g/L</label><input id="rs" inputmode="decimal" autocomplete="off"></div>
             <div class="fld"><label class="f" for="ta">Acid g/L</label><input id="ta" inputmode="decimal" autocomplete="off"></div>
@@ -194,6 +187,13 @@ body.focus #note{min-height:calc(var(--vvh,100vh) - 150px);border:0;outline:0;ba
           </div>
         </div>
       </details>
+    </div>
+    <div class="note-wrap">
+      <textarea id="note" placeholder="Tasting note" spellcheck="true" autocapitalize="sentences"></textarea>
+      <div class="note-tools"><span id="words"></span><span id="focus-hint"></span></div>
+    </div>
+    <div class="below">
+      <div class="grid2"><div class="fld"><label class="f" for="score">Score</label><input id="score" inputmode="text" autocomplete="off" placeholder="17"></div></div>
       <details class="box" id="extra-box"><summary>Extra columns <span class="sum" id="extra-sum"></span></summary>
         <div class="inner">
           <div class="fld"><label class="f" for="extra1">Column J (comments, drinking window)</label><textarea id="extra1" class="auto" rows="2"></textarea></div>

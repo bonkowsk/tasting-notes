@@ -778,7 +778,7 @@ function renderBanners() {
 function autoGrow(el) { if (el.id === 'note') { el.style.height = 'auto'; el.style.height = Math.max(el.scrollHeight + 2, 0) + 'px'; return; } el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; }
 function techSummary() {
   const n = current;
-  const t = [n.vinif && 'winemaking', n.rs && 'RS ' + n.rs, n.ta && 'acid ' + n.ta, n.ph && 'pH ' + n.ph, n.bottled && 'bottled', n.disg && 'disg.'].filter(Boolean);
+  const t = [n.rs && 'RS ' + n.rs, n.ta && 'acid ' + n.ta, n.ph && 'pH ' + n.ph, n.bottled && 'bottled', n.disg && 'disg.'].filter(Boolean);
   $('#tech-sum').textContent = t.join(', ');
   $('#extra-sum').textContent = [n.extra1 && 'J', n.extra2 && 'K', n.extra3 && 'L'].filter(Boolean).join(' ');
 }
@@ -789,7 +789,7 @@ function openNote(n, focusField) {
   closeDrawer();
   for (const f of FIELDS) $('#' + f).value = n[f] || '';
   $('#date').value = n.date;
-  $('#tech-box').open = !!(n.vinif || n.rs || n.ta || n.ph || n.bottled || n.disg);
+  $('#tech-box').open = !!(n.rs || n.ta || n.ph || n.bottled || n.disg);
   $('#extra-box').open = !!(n.extra1 || n.extra2 || n.extra3);
   show('edit');
   setStatus('saved');
