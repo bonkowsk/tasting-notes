@@ -722,10 +722,20 @@ function updateHistory() {
 let histT; function updateHistorySoon() { clearTimeout(histT); histT = setTimeout(updateHistory, 400); }
 
 // ---------------- views ----------------
+// A new app version takes over in the background; reload into it at a safe moment (never mid-note).
+let reloadWhenSafe = false;
+async function reloadIfSafe() {
+  if (!reloadWhenSafe || !$('#list-view') || $('#list-view').classList.contains('hidden')) return;
+  reloadWhenSafe = false;
+  try { syncFromDom(true); } catch (e) { }
+  await flush();
+  location.reload();
+}
 function show(view) {
   for (const v of ['list', 'edit', 'data', 'import']) $('#' + v + '-view').classList.toggle('hidden', v !== view);
   document.body.classList.remove('focus');
   window.scrollTo(0, 0);
+  if (view === 'list') setTimeout(reloadIfSafe, 300);
 }
 function isEmpty(n) { return !FIELDS.some(f => String(n[f] || '').trim()); }
 const live = () => notes.filter(n => !n.deleted);
@@ -763,12 +773,13 @@ function renderBanners() {
   const standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   if (!standalone && /iPhone|iPad/.test(navigator.userAgent)) b.push(`<div class="banner">Add this app to your Home Screen (Share button, then “Add to Home Screen”). Safari can clear data of websites you have not opened for a week, but not of Home Screen apps.</div>`);
   // Remind once a day, not during a session: only when changes from an earlier day are not in a backup yet.
-  const changed = live().filter(n => !isEmpty(n) && n.updated > (meta.lastBackup || 0));
+  // a note exported to Excel since its last change counts as saved too
+  const changed = live().filter(n => !isEmpty(n) && n.updated > Math.max(meta.lastBackup || 0, n.exported || 0));
   const nb = changed.length;
   const sod = new Date(); sod.setHours(0, 0, 0, 0);
   const oldest = nb ? Math.min(...changed.map(n => n.updated)) : 0;
   const ageDays = oldest ? (Date.now() - oldest) / 864e5 : 0;
-  if (nb && oldest < sod.getTime()) b.push(`<div class="banner${ageDays > 3 ? ' bad' : ''}">${nb} note${nb === 1 ? '' : 's'} not in a backup yet${meta.lastBackup ? ' (last one ' + new Date(meta.lastBackup).toLocaleDateString('en-GB') + ')' : ''}. One file holds all your notes. <button class="btn soft small" id="quick-backup">Back up now</button></div>`);
+  if (nb && oldest < sod.getTime()) b.push(`<div class="banner${ageDays > 3 ? ' bad' : ''}">${nb} note${nb === 1 ? '' : 's'} not in a backup or export yet${meta.lastBackup ? ' (last one ' + new Date(meta.lastBackup).toLocaleDateString('en-GB') + ')' : ''}. One file holds all your notes. <button class="btn soft small" id="quick-backup">Back up now</button></div>`);
   if (!REF && !refProblem) b.push(`<div class="banner">No wine database loaded yet, so there is nothing to autocomplete from. Load <b>wine-db.json</b> in ⋯ → Wine database.</div>`);
   $('#banners').innerHTML = b.join('');
   const qb = $('#quick-backup'); if (qb) qb.onclick = saveBackup;
@@ -1123,7 +1134,14 @@ $('#imp-preview').onclick = () => { imported = parseList($('#imp-text').value); 
   await loadRef();
   renderList();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) { reloadWhenSafe = true; reloadIfSafe(); } });
+    navigator.serviceWorker.register('sw.js').then(r => {
+      // check for a new version whenever the app comes back to the front
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => { }); });
+    }).catch(() => { });
+  }
 })();
 
 })();
