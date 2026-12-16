@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Notes">
+<meta name="theme-color" content="#faf7f2">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Tasting Notes</title>
+<style>
+:root{
+  --bg:#faf7f2; --card:#fff; --ink:#1f1a17; --muted:#7a7068; --line:#e6dfd6; --accent:#7b1e3a; --accent-2:#f3e7ea;
+  --ok:#2e7d4f; --warn:#b06000; --bad:#b3261e;
+  --r:12px; --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+  --safe-t:env(safe-area-inset-top); --safe-b:env(safe-area-inset-bottom);
+}
+@media (prefers-color-scheme:dark){:root{--bg:#141211;--card:#1e1b19;--ink:#f1ebe5;--muted:#a59a90;--line:#36302c;--accent:#e07a96;--accent-2:#3a2129}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 var(--font)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;font-size:17px;-webkit-appearance:none;appearance:none}
+input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+label.f{display:block;font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--muted);margin:0 0 3px 2px;text-transform:uppercase}
+.hidden{display:none!important}
+header.bar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  padding:calc(var(--safe-t) + 6px) 12px 8px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+header.bar h1{font-size:19px;margin:0;flex:1;font-weight:700}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 14px;border-radius:10px;font-weight:600;font-size:16px;min-height:44px}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.soft{background:var(--accent-2);color:var(--accent)}
+.btn.line{border:1px solid var(--line);background:var(--card)}
+.btn.small{min-height:34px;padding:6px 10px;font-size:14px}
+.btn.danger{color:var(--bad)}
+.icon{min-width:44px;min-height:44px;font-size:22px;color:var(--accent);display:inline-flex;align-items:center;justify-content:center}
+main{padding:12px 12px calc(var(--safe-b) + 90px);max-width:820px;margin:0 auto}
+/* list */
+.search{margin:4px 0 10px}
+.day{margin:16px 2px 6px;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;display:flex;justify-content:space-between}
+.item{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin-bottom:6px}
+.item .t{font-weight:600;display:flex;gap:8px}
+.item .t span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .s{color:var(--muted);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--warn);margin-right:6px;vertical-align:middle}
+.fab{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(var(--safe-b) + 10px);background:linear-gradient(transparent,var(--bg) 35%);display:flex;justify-content:center;z-index:15}
+.fab .btn{width:100%;max-width:520px;font-size:18px;min-height:52px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.banner{background:#fff4e0;color:#5a3a00;border:1px solid #f0d199;border-radius:var(--r);padding:10px 12px;margin:6px 0 10px;font-size:15px}
+.banner.bad{background:#fde8e6;color:#6d1410;border-color:#f3b8b2}
+@media (prefers-color-scheme:dark){.banner{background:#3a2c10;color:#f5d9a6;border-color:#5a4520}.banner.bad{background:#3d1714;color:#f6c1bc;border-color:#6d2a24}}
+.empty{color:var(--muted);text-align:center;padding:40px 10px}
+/* editor */
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fld{margin-bottom:8px;position:relative}
+.sugg{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-top:4px;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.sugg button{display:block;width:100%;text-align:left;padding:11px 12px;border-top:1px solid var(--line);font-size:16px}
+.sugg button:first-child{border-top:0}
+.sugg small{color:var(--muted);display:block;font-size:13px}
+.sugg button:active{background:var(--accent-2)}
+.note-wrap{position:relative;margin:4px 0 8px}
+#note{min-height:46vh;font-size:19px;line-height:1.5;padding:12px 14px;resize:none;font-family:var(--font)}
+.note-tools{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin:2px 2px 0}
+details.box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin:8px 0;padding:0 12px}
+details.box>summary{list-style:none;padding:12px 0;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+details.box>summary::-webkit-details-marker{display:none}
+details.box>summary .sum{color:var(--muted);font-weight:400;font-size:14px;flex:1;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.box[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+details.box .inner{padding-bottom:10px}
+textarea.auto{resize:none;overflow:hidden;min-height:64px}
+.status{font-size:13px;color:var(--muted);white-space:nowrap}
+.status.ok{color:var(--ok)} .status.bad{color:var(--bad);font-weight:700}
+.hist{font-size:15px}
+.hist .h{border-top:1px solid var(--line);padding:8px 0}
+.hist .h:first-child{border-top:0}
+.hist .meta{color:var(--muted);font-size:13px;margin-bottom:2px}
+.hist .v{color:var(--muted);font-size:14px;margin-top:3px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:14px}
+.actions{display:flex;gap:8px;margin-top:10px}
+.actions .btn{flex:1}
+/* focus mode */
+body.focus header.bar .hide-focus, body.focus #editor .top, body.focus #editor .below{display:none}
+body.focus #note{min-height:calc(var(--vvh,100vh) - 150px);border:0;outline:0;background:transparent;font-size:20px;padding:6px 4px}
+/* settings */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.card h2{font-size:17px;margin:0 0 6px}
+.card p{margin:4px 0 10px;color:var(--muted);font-size:15px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row .btn{flex:1 1 auto}
+.radio{display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-size:15px}
+.radio input{width:auto;margin-top:3px}
+.toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 84px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;z-index:50;max-width:90vw;text-align:center}
+/* session list / three-column desktop */
+.side{display:none}
+.side-h{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:12px 12px 6px;display:flex;justify-content:space-between}
+.sess{display:block;width:100%;text-align:left;padding:9px 12px;border-bottom:1px solid var(--line)}
+.sess .t{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sess .s{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sess.on{background:var(--accent-2)}
+.sess.on .t{color:var(--accent)}
+.sess .n{color:var(--muted);font-weight:400;margin-right:6px}
+#sess-side.open{display:block;position:fixed;top:0;left:0;bottom:0;width:min(86vw,380px);background:var(--card);z-index:40;overflow-y:auto;padding-top:var(--safe-t);box-shadow:4px 0 20px rgba(0,0,0,.2)}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:39}
+@media (min-width:1000px){
+  .ed-layout{display:grid;grid-template-columns:38% 34% 1fr;align-items:start}
+  .ed-layout .side{display:block;position:sticky;top:57px;height:calc(100vh - 57px);overflow-y:auto;border-right:1px solid var(--line)}
+  .ed-layout .side.right{border-right:0;border-left:1px solid var(--line)}
+  .ed-layout #editor{max-width:none;margin:0}
+  .sess-btn{display:none!important}
+  .sess{padding:10px 16px}
+  body.focus .ed-layout{grid-template-columns:38% 1fr 0}
+}
+</style>
+</head>
+<body>
+
+<!-- LIST -->
+<section id="list-view">
+  <header class="bar">
+    <h1>Tasting notes</h1>
+    <button class="icon" id="go-data" aria-label="Export and settings">⋯</button>
+  </header>
+  <main>
+    <div id="banners"></div>
+    <input class="search" id="search" type="search" placeholder="Search notes" autocomplete="off">
+    <div id="list"></div>
+  </main>
+  <div class="fab"><button class="btn line" id="go-import" style="max-width:190px;margin-right:8px">📷 Tasting list</button><button class="btn primary" id="new-note">+ New wine</button></div>
+</section>
+
+<!-- IMPORT TASTING LIST -->
+<section id="import-view" class="hidden">
+  <header class="bar">
+    <button class="icon" id="import-back" aria-label="Back">‹</button>
+    <h1>Tasting list</h1>
+  </header>
+  <main>
+    <div class="card">
+      <p style="margin-top:0">Turn a printed list into this session's wines. Tap the box below, then tap <b>Scan Text</b> (the camera icon above the keyboard, or long-press the box) and point the camera at the list. Or open the photo in Photos, long-press the text, Select All, Copy, and paste it here. Both work offline.</p>
+      <div class="fld"><label class="f" for="imp-date">Tasting date</label><input id="imp-date" type="date"></div>
+      <textarea id="imp-text" rows="8" placeholder="1 2021 Producer – Wine name&#10;2 2021 Another Producer Blanc&#10;…" style="font-size:16px;min-height:180px"></textarea>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="imp-preview">Read the list</button></div>
+    </div>
+    <div id="imp-result"></div>
+  </main>
+</section>
+
+<!-- EDITOR -->
+<section id="edit-view" class="hidden">
+  <header class="bar">
+    <button class="icon hide-focus" id="back" aria-label="Back to list">‹</button>
+    <input id="date" type="date" class="hide-focus" style="width:auto;padding:6px 8px;font-size:15px;border:0;background:transparent">
+    <span style="flex:1"></span>
+    <button class="btn line small hide-focus sess-btn" id="sess-btn" aria-label="Wines in this session">☰ <span id="sess-count"></span></button>
+    <button class="btn line small hide-focus" id="prev-wine" aria-label="Previous wine">↑</button>
+    <button class="btn line small hide-focus" id="next-wine" aria-label="Next wine">↓</button>
+    <span class="status" id="status">Saved</span>
+    <button class="btn soft small" id="focus-btn">Focus</button>
+  </header>
+  <div class="ed-layout">
+  <aside class="side" id="sess-side"><div class="side-h">This session <span id="sess-date"></span></div><div id="sess-list"></div></aside>
+  <main id="editor">
+    <div class="top">
+      <div class="fld"><label class="f" for="producer">Winery</label><input id="producer" autocomplete="off" autocapitalize="words" spellcheck="false"><div class="sugg hidden"></div></div>
+      <div class="fld"><label class="f" for="appellation">AOC</label><input id="appellation" autocomplete="off" autocapitalize="words" spellcheck="false"><div class="sugg hidden"></div></div>
+      <div class="fld"><label class="f" for="wine">Wine</label><input id="wine" autocomplete="off" autocapitalize="words" spellcheck="false"><div class="sugg hidden"></div></div>
+      <div class="grid3">
+        <div class="fld"><label class="f" for="year">Year</label><input id="year" inputmode="text" autocomplete="off" placeholder="2022 / NV"></div>
+        <div class="fld"><label class="f" for="abv">Alc %</label><input id="abv" inputmode="decimal" autocomplete="off" placeholder="12.5"></div>
+        <div class="fld"><label class="f" for="score">Score</label><input id="score" inputmode="text" autocomplete="off" placeholder="91-92"></div>
+      </div>
+      <details class="box" id="hist-box"><summary>Tasted before <span class="sum" id="hist-sum"></span></summary><div class="inner hist" id="hist"></div></details>
+    </div>
+    <div class="note-wrap">
+      <textarea id="note" placeholder="Tasting note" spellcheck="true" autocapitalize="sentences"></textarea>
+      <div class="note-tools"><span id="words"></span><span id="focus-hint"></span></div>
+    </div>
+    <div class="below">
+      <details class="box" id="tech-box"><summary>Winemaking &amp; tech <span class="sum" id="tech-sum"></span></summary>
+        <div class="inner">
+          <div class="fld"><label class="f" for="vinif">Winemaking (Vinif)</label><textarea id="vinif" class="auto" rows="2" placeholder="Grapes, vineyard, élevage…"></textarea></div>
+          <div class="grid3">
+            <div class="fld"><label class="f" for="rs">RS g/L</label><input id="rs" inputmode="decimal" autocomplete="off"></div>
+            <div class="fld"><label class="f" for="ta">Acid g/L</label><input id="ta" inputmode="decimal" autocomplete="off"></div>
+            <div class="fld"><label class="f" for="ph">pH</label><input id="ph" inputmode="decimal" autocomplete="off"></div>
+          </div>
+          <div class="grid2">
+            <div class="fld"><label class="f" for="bottled">Bottled</label><input id="bottled" autocomplete="off" placeholder="e.g. Mar 2024"></div>
+            <div class="fld"><label class="f" for="disg">Disgorged</label><input id="disg" autocomplete="off" placeholder="e.g. Oct 2025"></div>
+          </div>
+        </div>
+      </details>
+      <details class="box" id="extra-box"><summary>Extra columns <span class="sum" id="extra-sum"></span></summary>
+        <div class="inner">
+          <div class="fld"><label class="f" for="extra1">Column J (comments, drinking window)</label><textarea id="extra1" class="auto" rows="2"></textarea></div>
+          <div class="fld"><label class="f" for="extra2">Column K (price, importer)</label><input id="extra2" autocomplete="off"></div>
+          <div class="fld"><label class="f" for="extra3">Column L (background)</label><textarea id="extra3" class="auto" rows="2"></textarea></div>
+        </div>
+      </details>
+      <div class="actions">
+        <button class="btn soft" id="next-same">Next wine, same winery</button>
+        <button class="btn line" id="next-new">New wine</button>
+      </div>
+      <div class="actions"><button class="btn danger small" id="delete">Delete this note</button></div>
+    </div>
+  </main>
+  <aside class="side right" id="right-col"></aside>
+  </div>
+  <div class="scrim hidden" id="scrim"></div>
+</section>
+
+<!-- DATA / SETTINGS -->
+<section id="data-view" class="hidden">
+  <header class="bar">
+    <button class="icon" id="data-back" aria-label="Back">‹</button>
+    <h1>Export &amp; data</h1>
+  </header>
+  <main>
+    <div class="card">
+      <h2>Export to Excel</h2>
+      <p id="exp-info"></p>
+      <div class="row">
+        <button class="btn primary" id="exp-new">New notes</button>
+        <button class="btn line" id="exp-today">Today</button>
+        <button class="btn line" id="exp-all">All notes</button>
+      </div>
+      <p style="margin-top:10px">Columns: No. (date), Winery, AOC, Wine, Year, Alc, Vinif, note, score, then J, K, L. Open the file in Excel and paste the rows into your workbook.</p>
+      <label class="radio"><input type="radio" name="techmode" value="merge"> <span>Put RS, acid, pH, bottling and disgorgement into the Vinif column, like "RS1.4. Disg May 2023."</span></label>
+      <label class="radio"><input type="radio" name="techmode" value="cols"> <span>Give them their own columns after L (M to Q)</span></label>
+    </div>
+    <div class="card">
+      <h2>Backup</h2>
+      <p id="bk-info"></p>
+      <div class="row">
+        <button class="btn primary" id="bk-save">Save backup file</button>
+        <button class="btn line" id="bk-restore">Restore from backup</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Wine database</h2>
+      <p id="db-info"></p>
+      <div class="row">
+        <button class="btn line" id="db-load">Load wine-db.json</button>
+        <button class="btn line" id="db-add">Add spreadsheets (.xlsx)</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Deleted notes</h2>
+      <div id="trash"></div>
+    </div>
+    <div class="card">
+      <h2>Storage</h2>
+      <p id="st-info"></p>
+    </div>
+    <input type="file" id="file-json" accept=".json,application/json" class="hidden">
+    <input type="file" id="file-xlsx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple class="hidden">
+  </main>
+</section>
+
+<script src="app.bundle.js"></script>
+</body>
+</html>
