@@ -461,14 +461,19 @@ let settings = { techMode: 'merge' };
 let meta = { lastBackup: 0 };
 let current = null;      // note being edited
 let storageBroken = false;
+let refProblem = '';      // set when the wine database could not be read or stored
+let missingNotes = 0;     // notes the app knew about but did not find at start
+const COUNT_KEY = 'wn-count', SHADOW = 'wn-shadow', SHADOW_URL = 'shadow-notes.json';
 
 // Every change is written synchronously to localStorage first, then to IndexedDB.
 const pending = new Map();
+let persistAsked = false;
 let flushTimer = null;
 function persist(n, immediate) {
   n.updated = Date.now();
   try { LS.setItem(DRAFT + n.id, JSON.stringify(n)); } catch (e) { /* quota: IDB still gets it */ }
   pending.set(n.id, n);
+  if (!persistAsked && navigator.storage && navigator.storage.persist) { persistAsked = true; navigator.storage.persist().catch(() => { }); }
   setStatus('saving');
   clearTimeout(flushTimer);
   if (immediate) return flush();
@@ -487,11 +492,33 @@ async function flush() {
     });
     storageBroken = false;
     if (!pending.size) setStatus('saved');
+    rememberCount();
+    scheduleShadow();
   } catch (e) {
     storageBroken = true;
     setStatus('error');
     console.error(e);
   }
+}
+// Safety net 1: remember how many notes exist, so a start with fewer can be flagged.
+function rememberCount() { if (missingNotes) return; try { LS.setItem(COUNT_KEY, String(notes.filter(n => !isEmpty(n)).length)); } catch (e) { } }
+// Safety net 2: a full copy of all notes in a second, separate browser store (Cache Storage),
+// refreshed a few seconds after each change. Used to refill IndexedDB if it comes back short.
+let shadowTimer = null;
+function scheduleShadow() { clearTimeout(shadowTimer); shadowTimer = setTimeout(writeShadow, 3000); }
+async function writeShadow() {
+  try {
+    if (!('caches' in window)) return;
+    const c = await caches.open(SHADOW);
+    await c.put(SHADOW_URL, new Response(JSON.stringify({ saved: Date.now(), notes }), { headers: { 'Content-Type': 'application/json' } }));
+  } catch (e) { console.error(e); }
+}
+async function readShadow() {
+  try {
+    if (!('caches' in window)) return [];
+    const r = await (await caches.open(SHADOW)).match(SHADOW_URL);
+    return r ? ((await r.json()).notes || []) : [];
+  } catch (e) { return []; }
 }
 function setStatus(s) {
   const el = $('#status');
@@ -513,6 +540,7 @@ async function loadAll() {
     settings = { ...settings, ...((await kvGet('settings')) || {}) };
     meta = { ...meta, ...((await kvGet('meta')) || {}) };
   } catch (e) { storageBroken = true; notes = []; }
+  const known = +(LS.getItem(COUNT_KEY) || 0);
   // recover anything that reached localStorage but not IndexedDB
   const byId = new Map(notes.map(n => [n.id, n]));
   const recovered = [];
@@ -525,9 +553,16 @@ async function loadAll() {
       if (!have || (d.updated || 0) > (have.updated || 0)) { byId.set(d.id, d); recovered.push(d); }
     } catch (e) { /* ignore broken entry */ }
   }
+  for (const d of await readShadow()) {
+    const have = byId.get(d.id);
+    if (!have || (d.updated || 0) > (have.updated || 0)) { byId.set(d.id, d); recovered.push(d); }
+  }
   notes = [...byId.values()];
   for (const n of recovered) { pending.set(n.id, n); }
   if (recovered.length) await flush();
+  const have = notes.filter(n => !isEmpty(n)).length;
+  missingNotes = known > have ? known - have : 0;
+  if (missingNotes) LS.setItem(COUNT_KEY, String(known)); // keep the warning until a restore
 }
 const saveSettings = () => kvSet('settings', settings);
 const saveMeta = () => kvSet('meta', meta);
@@ -554,8 +589,12 @@ function indexRef() {
   for (const n of notes) if (!n.deleted && n.producer) add(n.producer.trim(), (n.appellation || '').trim(), (n.wine || '').trim(), null);
   producers = [...pMap.values()];
 }
+async function storeRef() {
+  try { await kvSet('refdb', REF); refProblem = ''; }
+  catch (e) { console.error(e); refProblem = 'store'; }
+}
 async function loadRef() {
-  try { REF = (await kvGet('refdb')) || null; } catch (e) { REF = null; }
+  try { REF = (await kvGet('refdb')) || null; } catch (e) { REF = null; refProblem = 'read'; }
   indexRef();
 }
 
@@ -716,15 +755,24 @@ function renderList() {
 }
 function renderBanners() {
   const b = [];
+  if (missingNotes) b.push(`<div class="banner bad">${missingNotes} note${missingNotes === 1 ? ' is' : 's are'} missing compared with last time. Restore your latest backup: restoring only adds notes, it never removes any. <button class="btn soft small" id="quick-restore">Restore from backup</button></div>`);
+  else if (!live().some(n => !isEmpty(n))) b.push(`<div class="banner">No notes here yet. If you used this app before, on this phone or another, or removed it from the Home Screen, restore your latest backup now. <button class="btn soft small" id="quick-restore">Restore from backup</button></div>`);
+  if (refProblem === 'store') b.push(`<div class="banner bad">The wine database works for now, but the phone would not store it, so it will be gone next time you open the app. Free some space on the phone, then load wine-db.json again.</div>`);
+  if (refProblem === 'read') b.push(`<div class="banner bad">The wine database could not be read from storage. Load wine-db.json again in ⋯ → Wine database.</div>`);
   if (storageBroken) b.push(`<div class="banner bad">The browser refused to save to its database. Your typing is still kept in a second local store, but please save a backup file now (⋯ menu).</div>`);
   const standalone = window.navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   if (!standalone && /iPhone|iPad/.test(navigator.userAgent)) b.push(`<div class="banner">Add this app to your Home Screen (Share button, then “Add to Home Screen”). Safari can clear data of websites you have not opened for a week, but not of Home Screen apps.</div>`);
-  const nb = live().filter(n => !isEmpty(n) && n.updated > (meta.lastBackup || 0)).length;
-  const days = meta.lastBackup ? (Date.now() - meta.lastBackup) / 864e5 : Infinity;
-  if (nb && (days > 2 || nb >= 25)) b.push(`<div class="banner">${nb} note${nb === 1 ? '' : 's'} changed since your last backup${meta.lastBackup ? ' (' + new Date(meta.lastBackup).toLocaleDateString('en-GB') + ')' : ''}. <button class="btn soft small" id="quick-backup">Back up now</button></div>`);
-  if (!REF) b.push(`<div class="banner">No wine database loaded yet, so there is nothing to autocomplete from. Load <b>wine-db.json</b> in ⋯ → Wine database.</div>`);
+  // Remind once a day, not during a session: only when changes from an earlier day are not in a backup yet.
+  const changed = live().filter(n => !isEmpty(n) && n.updated > (meta.lastBackup || 0));
+  const nb = changed.length;
+  const sod = new Date(); sod.setHours(0, 0, 0, 0);
+  const oldest = nb ? Math.min(...changed.map(n => n.updated)) : 0;
+  const ageDays = oldest ? (Date.now() - oldest) / 864e5 : 0;
+  if (nb && oldest < sod.getTime()) b.push(`<div class="banner${ageDays > 3 ? ' bad' : ''}">${nb} note${nb === 1 ? '' : 's'} not in a backup yet${meta.lastBackup ? ' (last one ' + new Date(meta.lastBackup).toLocaleDateString('en-GB') + ')' : ''}. One file holds all your notes. <button class="btn soft small" id="quick-backup">Back up now</button></div>`);
+  if (!REF && !refProblem) b.push(`<div class="banner">No wine database loaded yet, so there is nothing to autocomplete from. Load <b>wine-db.json</b> in ⋯ → Wine database.</div>`);
   $('#banners').innerHTML = b.join('');
   const qb = $('#quick-backup'); if (qb) qb.onclick = saveBackup;
+  const qr = $('#quick-restore'); if (qr) qr.onclick = () => { jsonPurpose = 'backup'; $('#file-json').click(); };
 }
 
 function autoGrow(el) { if (el.id === 'note') { el.style.height = 'auto'; el.style.height = Math.max(el.scrollHeight + 2, 0) + 'px'; return; } el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; }
@@ -769,7 +817,7 @@ async function leaveEditor() {
   if (!current) return;
   syncFromDom(true);
   const n = current;
-  if (isEmpty(n)) { notes = notes.filter(x => x !== n); pending.delete(n.id); LS.removeItem(DRAFT + n.id); try { await delNote(n.id); } catch (e) { } }
+  if (isEmpty(n)) { notes = notes.filter(x => x !== n); pending.delete(n.id); LS.removeItem(DRAFT + n.id); try { await delNote(n.id); } catch (e) { } scheduleShadow(); }
   else await flush();
   current = null;
   indexRef();
@@ -919,8 +967,12 @@ document.querySelectorAll('input[name=techmode]').forEach(r => r.onchange = () =
 async function saveBackup() {
   await flush();
   const data = { app: 'wine-notes', version: 1, saved: new Date().toISOString(), settings, notes };
-  const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
-  if (await deliver(blob, `Tasting notes backup ${todayISO()}.json`)) { meta.lastBackup = Date.now(); await saveMeta(); renderBanners(); renderData(); toast('Backup saved.'); }
+  const text = JSON.stringify(data, null, 1);
+  // check the file reads back with every note before handing it over
+  try { if (JSON.parse(text).notes.length !== notes.length) throw new Error('count'); }
+  catch (e) { toast('Backup check failed, nothing was saved. Try again.'); return; }
+  const blob = new Blob([text], { type: 'application/json' });
+  if (await deliver(blob, `Tasting notes backup ${todayISO()}.json`)) { meta.lastBackup = Date.now(); await saveMeta(); renderBanners(); renderData(); toast(`Backup saved: ${live().filter(n => !isEmpty(n)).length} notes.`); }
 }
 $('#bk-save').onclick = saveBackup;
 let jsonPurpose = null;
@@ -942,12 +994,15 @@ $('#file-json').onchange = async e => {
     }
     notes = [...byId.values()];
     await flush(); indexRef(); renderData();
+    missingNotes = 0; rememberCount(); renderBanners();
     toast(`Restored: ${added} new, ${updated} updated. Nothing was removed.`);
   } else {
     if (!Array.isArray(data.wines)) { toast('That is not a wine database file.'); return; }
     REF = { built: data.built, files: data.files || [], wines: data.wines };
-    await kvSet('refdb', REF); indexRef(); renderData();
-    toast(`Loaded ${REF.wines.length.toLocaleString('en')} wines.`);
+    indexRef();
+    await storeRef();
+    renderData(); renderBanners();
+    toast(refProblem ? 'Loaded for now, but the phone would not store it. See the red note.' : `Loaded ${REF.wines.length.toLocaleString('en')} wines.`);
   }
 };
 $('#db-add').onclick = () => $('#file-xlsx').click();
@@ -962,7 +1017,7 @@ $('#file-xlsx').onchange = async e => {
     catch (err) { failed.push(f.name); }
   }
   REF = cleanDb(db);
-  await kvSet('refdb', REF); indexRef(); renderData();
+  indexRef(); await storeRef(); renderData(); renderBanners();
   toast(`Read ${total} rows, ${added} new wines.${failed.length ? ' Could not read: ' + failed.join(', ') : ''}`);
 };
 
